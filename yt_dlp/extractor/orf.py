@@ -163,7 +163,7 @@ class ORFPodcastIE(InfoExtractor):
     _STATION_RE = '|'.join(map(re.escape, (
         'bgl', 'fm4', 'ktn', 'noe', 'oe1', 'oe3',
         'ooe', 'sbg', 'stm', 'tir', 'tv', 'vbg', 'wie')))
-    _VALID_URL = rf'https?://sound\.orf\.at/podcast/(?P<station>{_STATION_RE})/(?P<show>[\w-]+)/(?P<id>[\w-]+)'
+    _VALID_URL = rf'https?://sound\.orf\.at/radio/(?P<station>{_STATION_RE})/sendung/(?P<id>[\w-]+)/(?P<show>[\w-]+)'
     _TESTS = [{
         'url': 'https://sound.orf.at/podcast/oe3/fruehstueck-bei-mir/nicolas-stockhammer-15102023',
         'md5': '526a5700e03d271a1505386a8721ab9b',
@@ -178,22 +178,16 @@ class ORFPodcastIE(InfoExtractor):
     }]
 
     def _real_extract(self, url):
-        station, show, show_id = self._match_valid_url(url).group('station', 'show', 'id')
+        station, show_id, show = self._match_valid_url(url).group('station', 'id', 'show')
+
         data = self._download_json(
-            f'https://audioapi.orf.at/radiothek/api/2.0/podcast/{station}/{show}/{show_id}', show_id)
+            f'https://audioapi.orf.at/{station}/api/json/5.0/broadcast/{show_id}', show_id)
 
         return {
             'id': show_id,
             'ext': 'mp3',
             'vcodec': 'none',
-            **traverse_obj(data, ('payload', {
-                'url': ('enclosures', 0, 'url'),
-                'ext': ('enclosures', 0, 'type', {mimetype2ext}),
-                'title': 'title',
-                'description': ('description', {clean_html}),
-                'duration': ('duration', {float_or_none(scale=1000)}),
-                'series': ('podcast', 'title'),
-            })),
+            'url': data['payload']['streams'][0]['urls']['progressive']
         }
 
 
